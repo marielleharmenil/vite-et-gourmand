@@ -5,6 +5,13 @@ framework:
     http_method_override: false
     handle_all_throwables: true
 
+    # Reverse proxy (Railway) : les en-têtes X-Forwarded-* sont fiables,
+    # ce qui permet de générer des URLs HTTPS correctes (302 de login,
+    # redirections) derrière le proxy. Railway documente la valeur
+    # '127.0.0.1,REMOTE_ADDR' pour ses apps Symfony.
+    trusted_proxies: '127.0.0.1,REMOTE_ADDR'
+    trusted_headers: ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-forwarded-port']
+
     # Enables session support. Note that the session will ONLY be started if you read or write from it.
     # Remove or comment this section to explicitly disable session support.
     session:
