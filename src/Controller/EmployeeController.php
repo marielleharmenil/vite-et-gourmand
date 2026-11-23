@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Entity\CustomerOrder;
 use App\Repository\CustomerOrderRepository;
+use App\Service\StatsMongoService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -61,7 +62,8 @@ class EmployeeController extends AbstractController
     public function updateStatus(
         CustomerOrder $order,
         Request $request,
-        EntityManagerInterface $entityManager
+        EntityManagerInterface $entityManager,
+        StatsMongoService $statsMongo
     ): Response {
         if (!$this->isCsrfTokenValid(
             'order-status-' . $order->getId(),
@@ -88,8 +90,22 @@ class EmployeeController extends AbstractController
             return $this->redirectToRoute('app_employee_orders');
         }
 
+        $ancienStatut = $order->getStatus();
         $order->setStatus($status);
         $entityManager->flush();
+
+        /*
+         * Statistiques NoSQL (MongoDB) : comptabilisation quand la commande
+         * passe au statut final « livrée » ou « terminée », pour ne pas
+         * compter les commandes annulées. Le service est inactif tant que
+         * MONGODB_URI n'est pas définie : aucune erreur, parcours inchangé.
+         */
+        if (
+            in_array($status, ['livrée', 'terminée'], true)
+            && $ancienStatut !== $status
+        ) {
+            $statsMongo->enregistrerCommandeTerminee($order);
+        }
 
         $this->addFlash('success', 'Statut de la commande mis à jour.');
 

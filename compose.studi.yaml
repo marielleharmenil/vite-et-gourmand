@@ -1,0 +1,65 @@
+# =========================================================================
+# compose.studi.yaml — Vite & Gourmand : Symfony + MySQL 8 (démonstration locale)
+# -------------------------------------------------------------------------
+# Configuration proposée pour le dossier projet : conteneurisation cohérente
+# avec la stack réelle de l'application (PHP 8.2 + Symfony 6.4 + MySQL 8).
+#
+# Le compose.yaml existant est le template Symfony par défaut (Postgres) :
+# il est volontairement LAISSÉ INCHANGÉ. Ce fichier est un ajout propre.
+#
+# Usage (depuis la racine du dépôt) :
+#   docker compose -f compose.studi.yaml build
+#   docker compose -f compose.studi.yaml up -d
+#   http://localhost:8080
+# Puis appliquer les migrations : docker compose -f compose.studi.yaml exec app php bin/console doctrine:migrations:migrate
+# =========================================================================
+
+services:
+  ###> application Symfony (Dockerfile : php:8.2-apache + pdo_mysql) ###
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      APP_ENV: prod
+      APP_SECRET: ${APP_SECRET:-change-me-en-ligne-de-commande}
+      DATABASE_URL: mysql://${DB_USER:-app}:${DB_PASSWORD:-app}@db:3306/vite_gourmand?serverVersion=8.0.32&charset=utf8mb4
+      MESSENGER_TRANSPORT_DSN: doctrine://default
+      MAILER_DSN: null://null
+    ports:
+      - "8080:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./data/app:/var/www/html/var
+
+  ###> base de données relationnelle MySQL 8 (cohérente avec la prod Railway) ###
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: vite_gourmand
+      MYSQL_USER: ${DB_USER:-app}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-app}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root-local-only}
+    ports:
+      - "3307:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ###> base non relationnelle MongoDB (statistiques admin, facultative pour la démo locale) ###
+  mongo:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+volumes:
+  db_data:
+  mongo_data:
