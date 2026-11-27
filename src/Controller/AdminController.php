@@ -7,6 +7,7 @@ use App\Service\StatsMongoService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
@@ -24,6 +25,21 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  */
 final class AdminController extends AbstractController
 {
+    /**
+     * Page d'administration : affiche les statistiques par menu de façon
+     * asynchrone (fetch vers la route JSON /admin/stats, consommée en JS).
+     *
+     * La page elle-même est protégée par ROLE_ADMIN ; la route JSON appelée en
+     * asynchrone est protégée de la même façon (aucun affaiblissement de
+     * sécurité : une session expirée renvoie vers la connexion, sans accès).
+     */
+    #[Route('/admin', name: 'app_admin_index', methods: ['GET'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function statsPage(): Response
+    {
+        return $this->render('admin/stats.html.twig');
+    }
+
     #[Route('/admin/stats', name: 'app_admin_stats', methods: ['GET'])]
     #[IsGranted('ROLE_ADMIN')]
     public function stats(

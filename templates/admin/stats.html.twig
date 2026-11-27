@@ -1,0 +1,124 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Administration - Statistiques par menu{% endblock %}
+
+{% block body %}
+<main>
+    <section class="admin-stats">
+        <h1>Statistiques par menu (administration)</h1>
+
+        <p>
+            Ces statistiques sont chargées de façon asynchrone depuis la route
+            sécurisée <code>GET /admin/stats</code> (accès restreint aux
+            administrateurs).
+        </p>
+
+        <div class="filters">
+            <label for="mois">Période (AAAA-MM)</label>
+            <input type="month" id="mois" name="mois" value="">
+            <button type="button" id="btn-reload">Afficher</button>
+        </div>
+
+        <div data-admin-stats>
+            {# État : chargement, erreur, source ou liste vide. #}
+            <p class="stats-statut" data-role="statut" aria-live="polite">
+                Chargement en cours...
+            </p>
+
+            {# Liste des statistiques, remplie par JS (textContent, sans HTML non fiable). #}
+            <ul class="stats-liste" data-role="liste"></ul>
+        </div>
+    </section>
+</main>
+
+<script>
+    /*
+     * Chargement asynchrone des statistiques par menu.
+     *
+     * Points couverts :
+     *  - fetch + async/await (promesses) ;
+     *  - gestion des erreurs HTTP explicite (!response.ok) ;
+     *  - gestion des erreurs réseau (try/catch) ;
+     *  - traitement d'une session expirée ou d'un accès refusé (401/403) :
+     *    la route étant protégée par ROLE_ADMIN, on invite à se reconnecter
+     *    sans jamais exposer de donnée ;
+     *  - affichage sécurisé : on utilise textContent (jamais innerHTML sur des
+     *    données provenant du serveur) pour empêcher toute injection HTML.
+     */
+    (() => {
+        const bloc   = document.querySelector('[data-admin-stats]');
+        const etat   = bloc.querySelector('[data-role="statut"]');
+        const liste  = bloc.querySelector('[data-role="liste"]');
+        const moisEl = document.getElementById('mois');
+
+        function setStatut(texte) {
+            etat.textContent = texte;
+        }
+
+        async function charger(url) {
+            setStatut('Chargement en cours...');
+            liste.textContent = '';
+
+            try {
+                const response = await fetch(url, {
+                    headers: { 'Accept': 'application/json' }
+                });
+
+                // 1. Session expirée ou droits insuffisants (l'accès est resté
+                //    protégé par ROLE_ADMIN) : on prévient, on ne rabote rien.
+                if (response.status === 401 || response.status === 403) {
+                    setStatut('Session expirée ou accès refusé. Merci de vous reconnecter.');
+                    return;
+                }
+
+                // 2. Erreur HTTP explicite (404, 500...).
+                if (!response.ok) {
+                    throw new Error('Réponse invalide (HTTP ' + response.status + ')');
+                }
+
+                // 3. Décodage du JSON.
+                const donnees = await response.json();
+
+                // 4. Indication honnête de la source des données (mongodb | mysql).
+                const source = donnees.source || 'inconnue';
+                setStatut('Source des données : ' + source);
+
+                const stats = donnees.statistiques || [];
+                if (stats.length === 0) {
+                    setStatut('Aucune statistique pour la période sélectionnée.');
+                    return;
+                }
+
+                // 5. Rendu via textContent (aucune injection possible).
+                stats.forEach((ligne) => {
+                    const item = document.createElement('li');
+                    item.textContent =
+                        (ligne.menu_titre || 'Menu n°' + ligne.menu_id) +
+                        ' : ' +
+                        ligne.nb_commandes +
+                        ' commande(s) - ' +
+                        ligne.chiffre_affaires +
+                        ' €';
+                    liste.appendChild(item);
+                });
+            } catch (erreur) {
+                // 6. Erreur réseau (serveur indisponible) ou de parsing.
+                console.error('Erreur de chargement des statistiques :', erreur);
+                setStatut('Impossible de charger les statistiques. Réessayez plus tard.');
+            }
+        }
+
+        function construireUrl() {
+            const base = '{{ path('app_admin_stats') }}';
+            const mois = moisEl.value;
+            return mois ? (base + '?mois=' + encodeURIComponent(mois)) : base;
+        }
+
+        document.getElementById('btn-reload').addEventListener('click', () => {
+            charger(construireUrl());
+        });
+
+        charger(construireUrl());
+    })();
+</script>
+{% endblock %}
