@@ -1,4 +1,3 @@
-
 ###> symfony/framework-bundle ###
 /.env.local
 /.env.local.php
@@ -17,3 +16,24 @@
 ###> symfony/asset-mapper ###
 /public/assets/
 ###< symfony/asset-mapper ###
+
+###> Vite & Gourmand : documents personnels et livrables (ne jamais committer) ###
+/documents à rendre/
+**/documents à rendre/
+*.doc
+*.docx
+*.pdf
+*.ppt
+*.pptx
+*.xls
+*.xlsx
+###< Vite & Gourmand : documents personnels ###
+
+###> Vite & Gourmand : sauvegardes / exports sensibles ###
+# Les scripts d'installation database/schema*.sql et database/data*.sql restent suivis.
+*.sql.bak
+*.sql.backup
+*.dump
+*.backup
+vite_et_gourmand_FINAL.*
+###< Vite & Gourmand : sauvegardes / exports sensibles ###
